@@ -32,6 +32,10 @@ o.putImageData(data,0,0);s.anchor=feet.reduce((a,b)=>a+b,0)/feet.length||W/2;ret
 }
 let route=[[590,2500],[980,2220],[1020,1900],[897,1810],[677,1730],[420,1680],[155,1540],[198,1425],[441,1280],[630,1230],[785,1222],[916,1080],[980,970]]
 let dist=[0];route.slice(1).forEach(([x,y],i)=>dist.push(dist[i]+Math.hypot(x-route[i][0],y-route[i][1])))
+let pace=0.55
+try{let v=Number(localStorage.getItem('valleyPace'));if([.4,.55,.75,1].includes(v))pace=v}catch{}
+function choosePace(n){pace=n;try{localStorage.setItem('valleyPace',n)}catch{storeOK=false}setup()}
+function pacePanel(){return '<b>步速 · '+Math.round(100*pace)+'%</b><div>'+[.4,.55,.75,1].map((n,i)=>'<button aria-pressed="'+(n===pace)+'" style="background:'+(n===pace?'#95432a':'#153a39')+'" onclick="choosePace('+n+')">'+['慢行','散步','快步','原速'][i]+'</button>').join('')+'</div>'}
 let pos=0,target=0,fo=0,act=-1,last=0,dir=5,fd=5,ready=false
 const places=['石門','吊橋','聽瀑石','木橋','藏書樓'],glyph='門橋水船海',xy=[[1120,1500],[415,1630],[237,1300],[640,1140],[1020,806]],stops=[2,5,7,9,12],key='valley01'
 let done=[],book=null,storeOK=true
@@ -39,7 +43,7 @@ try{let a=JSON.parse(localStorage.getItem(key));if(a){done=a.done;pos=target=fo=
 function save(){try{localStorage.setItem(key,JSON.stringify({done,pos}))}catch{storeOK=false}}
 function ui(){
 spots.innerHTML=places.map((p,i)=>'<button aria-label="'+p+'" class="'+(done.includes(i)?'done':nextId()===i?'next':'')+'" style="left:'+xy[i][0]/13.44+'%;top:'+xy[i][1]/29.12+'%" onclick="go('+i+')">'+glyph[i]+'</button>').join('')
-quest.innerHTML='<small>尋回字印　'+done.length+' / 5 '+(storeOK?'':'· 暫存失敗')+'</small>'+(done.length===5?'翻開月璃的圖鑑':'前往'+places[nextId()]+'　›')}
+quest.innerHTML='<small>五字任務　'+done.length+' / 5 '+(storeOK?'':'· 暫存失敗')+'</small>'+(done.length===5?'翻開月璃的圖鑑':'前往'+places[nextId()]+'　›')}
 function nextId(){return places.findIndex((_,i)=>!done.includes(i))}
 function next(){if(done.length===5)journal();else go(nextId())}
 function go(i){box.close();target=dist[stops[i]];act=i}
@@ -50,7 +54,7 @@ function move(a,b,n){return a+Math.sign(b-a)*Math.min(Math.abs(b-a),n)}
 function face(a,b,old){let [x,y]=point(a),[u,v]=point(b);return a===b?old:(Math.round(Math.atan2(x-u,v-y)*4/Math.PI)+8)%8}
 function draw(t){
 if(t-last<30){requestAnimationFrame(draw);return}let dt=Math.min(.045,(t-last)/1000);last=t
-let prev=pos,old=fo;pos=move(pos,target,dt*680);fo=move(fo,Math.max(0,pos-125),dt*725)
+let prev=pos,old=fo;pos=move(pos,target,dt*680*pace);fo=move(fo,Math.max(0,pos-125),dt*725*pace)
 dir=face(prev,pos,dir);fd=face(old,fo,fd)
 ctx.drawImage(imgs[0],0,0);ctx.fillStyle="#514939";for(let [x,y] of [[1040,1533],[1173,1564]]){ctx.fillRect(x-11,y-56,22,112);ctx.fillStyle="#bb995d";ctx.fillRect(x-5,y-5,10,10);ctx.fillStyle="#514939"}
 for(let i=0;i<34;i++){let x=660+600*Math.sin(i*357+t/7000),y=1500+1120*Math.cos(i*47+t/12000);ctx.fillStyle='rgba(255,246,160,'+(.5+.48*Math.sin(i+t/700))+')';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill()}
@@ -74,8 +78,17 @@ show('字印 · '+glyph[i],'<p>'+tests[i][3]+'</p><button onclick="speak(tests['
 function readBook(){if(!book)return show('藏書樓','<p>匯入家庭教材後，可在這裏讀《搖籃》。你的字印已保存。</p><button onclick="setup()">匯入教材</button><button onclick="journal()">圖鑑</button>')
 show('課文共讀','<h3 id=heading></h3><div id=lines></div><p>現代教育研究社《現代中國語文》一上</p><button onclick="speak(book.lines.join(\' \'))">朗讀全篇</button><button onclick="speechSynthesis.cancel()">停止</button><p>小船為甚麼像搖籃？試用廣東話說一說。</p><button onclick="journal()">圖鑑</button>')
 heading.textContent=book.title+book.credit;book.lines.forEach(s=>{let b=document.createElement('button');b.className='line';b.textContent=s;b.onclick=()=>speak(s);lines.append(b)})}
-function journal(){show('萬象圖鑑', '<p>'+ (done.length===5?'月璃 · 月光守護者<br>五枚字印重新亮起，月璃用尾巴在你的掌心畫了一彎月。':'找齊五枚字印，揭開月璃的身世。')+'</p>'+places.map((p,i)=>'<button onclick="go('+i+')">'+(done.includes(i)?glyph[i]+' ✓':'？')+' '+p+'</button>').join('')+(done.includes(4)?'<p><button onclick="readBook()">藏書樓 · 共讀</button></p>':''))}
-function setup(){show('旅人手記','<p>點選字印前往各處，或輕點山路移動。下方按鈕會帶你去下一站。五枚字印可自由探索。</p><h3>家庭教材 · '+(book?'已匯入':'選用')+'</h3><p>選取 HQ-Private-P1A.json。僅將一篇課文存於本機網站空間，同一網站可讀取。</p><input type=file accept=".json" onchange="loadPack(this)"><p><button onclick="removeBook()">移除此篇</button><button onclick="if(confirm(\'清除本次探險進度？\')){pos=target=fo=0;act=-1;done=[];save();ui();box.close()}">重新探險</button></p>')}
+let deck=[],hits=0
+function reviewStart(){deck=[0,1,2,3,4];for(let i=4;i>0;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}hits=0;reviewQuestion()}
+function reviewQuestion(){
+if(!deck.length)return show('五字重溫','<p>第一次答對 '+hits+' / 5 題。試試不看提示，把五個字讀給家人聽。</p><h2>門　橋　水　船　海</h2><button onclick="reviewStart()">再試一次</button>')
+let i=deck[0]
+show('五字重溫 · '+(6-deck.length)+' / 5','<h3>'+['出外前，記得關上大＿。','河上有一座石＿。','口渴了，我想喝一杯＿。','漁夫划着小＿去捕魚。','沙灘旁邊是一片藍色的大＿。'][i]+'</h3>'+[...'水海門橋船'].map(c=>'<button class=pick onclick="checkReview(this)">'+c+'</button>').join(''))
+}
+function checkReview(b){let i=deck.shift();if(b.textContent===glyph[i])hits++
+show(b.textContent===glyph[i]?'答對了！':'再認一認','<h2>'+glyph[i]+'　'+['大門','石橋','喝水','小船','大海'][i]+'</h2><button onclick="speak(glyph['+i+'])">聽粵語</button><button onclick="reviewQuestion()">'+(deck.length?'下一題':'看結果')+'</button>')}
+function journal(){show('萬象圖鑑',(done.length===5?'<button onclick="reviewStart()">五字重溫 · 新句子</button>':'')+ '<p>'+ (done.length===5?'月璃 · 月光守護者<br>五枚字印重新亮起，月璃用尾巴在你的掌心畫了一彎月。':'找齊五枚字印，揭開月璃的身世。')+'</p>'+places.map((p,i)=>'<button onclick="go('+i+')">'+(done.includes(i)?glyph[i]+' ✓':'？')+' '+p+'</button>').join('')+(done.includes(4)?'<p><button onclick="readBook()">藏書樓 · 共讀</button></p>':''))}
+function setup(){show('旅人手記',pacePanel()+'<p>本谷五字　門、橋、水、船、海</p><p>點選字印前往各處，或輕點山路移動。下方按鈕會帶你去下一站。五枚字印可自由探索。</p><h3>家庭教材 · '+(book?'已匯入':'選用')+'</h3><p>選取 HQ-Private-P1A.json。僅將一篇課文存於本機網站空間，同一網站可讀取。</p><input type=file accept=".json" onchange="loadPack(this)"><p><button onclick="removeBook()">移除此篇</button><button onclick="if(confirm(\'清除本次探險進度？\')){pos=target=fo=0;act=-1;done=[];save();ui();box.close()}">重新探險</button></p>')}
 function removeBook(){localStorage.removeItem('journeyBook');book=null;setup()}
 async function loadPack(inp){try{let f=await inp.files[0].arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',f)),x=>x.toString(16).padStart(2,'0')).join('')
 if(hash!=='bc897c4a449cf41fe89fbe357d6c30be32b3c1f95af3bceec69c4c0478a16318')throw Error()
